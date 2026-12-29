@@ -83,7 +83,8 @@ async function main() {
 
   // from the biggest down, until enough of them fit
   const results = new Array(big.length); let next = 0, failed = 0, end = big.length;
-  const fitsNow = (r) => !!r && (r.longer ? r.gdViews >= 0.5 || (r.gdUploads >= 0.6 && r.gdViews >= 0.4) : r.fits);
+  // The owner's rule: most of the uploads and most of the views. Only somebody who stopped making it may have more uploads of something else by now
+  const fitsNow = (r) => !!r && (r.uploading === 'no' || r.gdUploads >= 0.5) && (r.longer ? r.gdViews >= 0.5 || (r.gdUploads >= 0.6 && r.gdViews >= 0.4) : r.fits);
   const enough = () => { let n = 0; for (let i = 0; i < next; i++) { if (results[i] === undefined) return; if (fitsNow(results[i]) && ++n === LIMIT) { end = i + 1; return; } } };
   await Promise.all(Array.from({ length: 6 }, async () => {
     while (next < end) {
@@ -128,7 +129,11 @@ async function main() {
       const newest = await readList(auth); if (!newest || newest.list.length < LEAST) throw new Error("the list in Firestore can't be read any more. Nothing was saved");
       let id = newest.lastId; const add = values.filter((v) => !newest.ids.has(v.mapValue.fields.channelId.stringValue) && !newest.urls.has(v.mapValue.fields.url.stringValue.toLowerCase()));
       for (const v of add) v.mapValue.fields.id = toFs(++id);
-      saved = await save([...newest.list, ...add], new URLSearchParams([['updateMask.fieldPaths', 'creators'], ['updateMask.fieldPaths', 'updatedAt'], ['currentDocument.updateTime', newest.version]]));
+      // backups/import-fixes.json: what turned out wrong in an earlier part { drop: [channel id], set: { channel id: { language } } }
+      const fix = read('backups/import-fixes.json') || {}, drop = new Set(fix.drop || []), keep = newest.list.filter((v) => !drop.has(v.mapValue?.fields?.channelId?.stringValue));
+      if (keep.length < newest.list.length * 0.9) throw new Error('import-fixes.json takes out too many channels. Nothing was saved');
+      for (const v of keep) for (const [k, x] of Object.entries(fix.set?.[v.mapValue?.fields?.channelId?.stringValue] || {})) v.mapValue.fields[k] = toFs(x);
+      saved = await save([...keep, ...add], new URLSearchParams([['updateMask.fieldPaths', 'creators'], ['updateMask.fieldPaths', 'updatedAt'], ['currentDocument.updateTime', newest.version]]));
       if (!saved.ok) { why = (await saved.text()).slice(0, 200); if (saved.status !== 409 && saved.status !== 412 && !why.includes('FAILED_PRECONDITION')) break; }
     }
     if (!saved.ok) throw new Error(`Firestore save failed: HTTP ${saved.status} ${why || (await saved.text()).slice(0, 200)}`);
