@@ -80,7 +80,7 @@ jobs:
         timeout-minutes: 10
         run: node scripts/import.mjs
         env:
-          LIMIT: ${{ github.event.inputs.limit }}
+          LIMIT: ${{ github.event.inputs.limit || (github.event_name == 'schedule' && '150') || '' }}   # at night 150 at most: all trackers share the units
           FIND: ${{ github.event.inputs.find == 'true' && '1' || '' }}
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           YT_API_KEY: ${{ secrets.YT_API_KEY }}
