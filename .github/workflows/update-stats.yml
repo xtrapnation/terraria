@@ -1,0 +1,176 @@
+name: Update YouTube stats
+
+on:
+  schedule:
+    # Midnight Pacific Time, to line up with YouTube Analytics days.
+    # After the other two trackers on channelranks.com, which use the same YouTube key.
+    # GitHub's clock is UTC and ignores daylight saving, so run at both possible times
+    # (07:50 UTC = after midnight PDT in summer, 08:50 UTC = after midnight PST in winter).
+    # The third start, three hours later, is there for a night that went wrong (YouTube or GitHub down, or no start at all).
+    # The first step skips every start after that Pacific day's update is in, so a normal day still runs once. It also
+    # skips a start in the day's last hour (07:50 UTC in winter): the next night's "24h" would be one hour long.
+    - cron: '50 7 * * *'
+    - cron: '50 8 * * *'
+    - cron: '50 11 * * *'
+  workflow_dispatch:         # "Run workflow" button in the Actions tab (always runs)
+    inputs:
+      search:
+        description: 'Also run the weekly search for new channels now'
+        type: boolean
+        default: false
+      removal:
+        description: 'Many creators were removed on purpose (over 10% of the list)'
+        type: boolean
+        default: false
+      import:
+        description: 'Make the list from backups/import-seed.json, or add the channels that are left in it'
+        type: boolean
+        default: false
+      limit:
+        description: 'With the one above: only this many of the biggest (empty: all that are left)'
+        type: string
+        default: ''
+      find:
+        description: 'With import: first search YouTube for more channels (60 of the 100 searches a day)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write            # lets the job commit the backup file
+
+concurrency: update-stats    # never run two at once
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0             # full history: scripts/clean-history.mjs writes it again without the old numbers
+          # The branch as it is now. Without this it's the commit from when the run was asked for, and a run that had
+          # to wait for another one would miss that day's update and do everything again.
+          ref: ${{ github.ref_name }}
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      - name: Already updated today (Pacific)?
+        id: gate                     # (only a start by the clock is ever skipped: by hand or from outside it always runs)
+        run: |
+          node -e '
+            const fs = require("fs");
+            const day = (d) => new Date(d).toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" });
+            let last = null;
+            try { last = JSON.parse(fs.readFileSync("backups/tracker-data.json", "utf8")).updatedAt; } catch (e) {}
+            const hour = new Date().toLocaleString("en-US", { timeZone: "America/Los_Angeles", hour: "numeric", hourCycle: "h23" });
+            const skip = process.env.GITHUB_EVENT_NAME === "schedule" && ((last && day(last) === day(Date.now())) || hour === "23" || !last);   // (no list yet: see "import")
+            let left = 0;                 // channels from the import list that nobody has looked at yet
+            try { left = JSON.parse(fs.readFileSync("backups/import-report.json", "utf8")).left; } catch (e) {}
+            console.log(`Pacific now: ${day(Date.now())} ${hour}h, last update: ${last ? day(last) : "never"} -> ${skip ? "skip" : "run"}`);
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, `skip=${skip ? "true" : "false"}\nleft=${left > 0 ? "true" : "false"}\n`);
+          '
+
+      - name: Add the channels from the import list
+        id: import
+        # by hand, or on its own in the next nightly update while channels are left (the day's YouTube limit doesn't fit them all)
+        if: github.event.inputs.import == 'true' || (steps.gate.outputs.skip != 'true' && steps.gate.outputs.left == 'true')
+        continue-on-error: ${{ github.event.inputs.import != 'true' }}   # the night's numbers matter more
+        timeout-minutes: 10
+        run: node scripts/import.mjs
+        env:
+          LIMIT: ${{ github.event.inputs.limit }}
+          FIND: ${{ github.event.inputs.find == 'true' && '1' || '' }}
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          YT_API_KEY: ${{ secrets.YT_API_KEY }}
+
+      - name: Fetch stats and save to Firestore
+        if: steps.gate.outputs.skip != 'true'
+        run: node scripts/update-stats.mjs
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          YT_API_KEY: ${{ secrets.YT_API_KEY }}
+          BACKUP_PATH: backups/tracker-data.json
+          HISTORY_PATH: backups/history.json   # daily subs/views per channel → 24h/7d/28d growth
+          SITE_HTML: index.html          # top-100 list written into the page for Google; data/, v/, c/ and the lists are made next to it
+          SITEMAP: sitemap.xml           # "last changed" date for Google
+          ALLOW_REMOVAL: ${{ github.event.inputs.removal == 'true' && '1' || '' }}
+
+      - name: Look for new channels (visitor suggestions nightly, YouTube search weekly)
+        id: discover
+        if: steps.gate.outputs.skip != 'true'
+        continue-on-error: true          # never blocks the stats update
+        timeout-minutes: 10              # (takes about 15 seconds)
+        run: node scripts/discover.mjs
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          YT_API_KEY: ${{ secrets.YT_API_KEY }}
+          CANDIDATES_PATH: backups/candidates.json
+          HANDLED_PATH: ${{ runner.temp }}/handled-suggestions.json
+          SEARCH: ${{ github.event.inputs.search == 'true' && '1' || '' }}
+
+      - name: Commit backup + page
+        if: steps.gate.outputs.skip != 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # last night's sitemap, for "Ping search engines" below: clean-history.mjs takes it out of the history
+          git show HEAD:sitemap.xml > "$RUNNER_TEMP/sitemap-before.xml" || echo "No sitemap from before"
+          for f in backups/tracker-data.json backups/history.json backups/avatars.json backups/highlights.json backups/view-fixes.json backups/auto-changes.json backups/candidates.json backups/quota.json backups/drift.json backups/import-report.json backups/import-seed.json js/core.js index.html sitemap.xml; do if [ -f "$f" ]; then git add "$f"; fi; done
+          if [ -d c ]; then git add -A c; fi   # creator pages (new, changed and removed)
+          # the lists with an address of their own (scripts/lists.mjs). One that isn't there (yet) is skipped.
+          for d in most-subscribed-terraria-youtubers terraria-youtubers-to-watch gilla-youtubers higher-or-lower terraria-youtubers-who-stopped small-terraria-youtubers es ru; do
+            if [ -d "$d" ]; then git add -A "$d" || echo "Nothing in $d/ to add"; fi
+          done
+          if [ -d v ]; then git add -A v; fi   # creator profile extras: banner, recent videos, own history
+          # the small files visitors download (one that couldn't be made is removed, so the folder can be empty)
+          if [ -d data ]; then git add -A data || echo "Nothing in data/ to add"; fi
+          git diff --cached --quiet && exit 0
+          git commit -m "Stats update $(TZ=America/Los_Angeles date +%Y-%m-%d)"
+          # If you pushed something while the job ran, put this commit on top of it instead of failing. Tried a few
+          # times, because your push can also land exactly between the pull and the push here.
+          # Only tonight's numbers stay in the history (YouTube's rule: 30 days at most): clean-history.mjs makes the same
+          # branch without the older ones, and that replaces it. The lease refuses that when you pushed in the meantime.
+          branch=$(git rev-parse --abbrev-ref HEAD)
+          for try in 1 2 3 4 5; do
+            if git pull --rebase --autostash; then
+              online=$(git rev-parse "origin/$branch")
+              if clean=$(node scripts/clean-history.mjs) && [ -n "$clean" ]; then
+                if git push --force-with-lease="$branch:$online" origin "$clean:refs/heads/$branch"; then git reset -q --soft "$clean"; exit 0; fi
+              else
+                echo "::warning::The older numbers couldn't be taken out of the history tonight, so they're still in there. The update itself went on as usual."
+                if git push; then exit 0; fi
+              fi
+            fi
+            git rebase --abort 2>/dev/null || true
+            if [ "$try" -lt 5 ]; then echo "That didn't work (try $try of 5), trying again in a moment"; sleep $((try * 5)); fi
+          done
+          echo "::error::Tonight's update couldn't be pushed. Press 'Run workflow' in the Actions tab to do it again (the later scheduled run also does)."
+          exit 1
+
+      # Only now: the review list they went into is safely in the repository. (Skipped when the step above failed.)
+      - name: Clear the visitor suggestions that were dealt with
+        if: steps.gate.outputs.skip != 'true'
+        continue-on-error: true
+        timeout-minutes: 3
+        run: node scripts/discover.mjs --clear
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          HANDLED_PATH: ${{ runner.temp }}/handled-suggestions.json
+
+      # Tells Bing/Yandex (IndexNow) which pages are new so they're crawled sooner. Free, no account.
+      - name: Ping search engines
+        if: steps.gate.outputs.skip != 'true'
+        continue-on-error: true          # never fails the stats update
+        timeout-minutes: 8               # (waits up to 6 for tonight's pages to be online)
+        run: node scripts/indexnow.mjs
+        env:
+          SITEMAP_BEFORE: ${{ runner.temp }}/sitemap-before.xml
+
+      # The steps above never stop the update, so without this nobody would see that one of them went wrong
+      - name: Did everything work?
+        if: steps.discover.outcome == 'failure' || steps.import.outcome == 'failure'
+        run: |
+          echo "::error::Tonight's numbers are published, no need to run it again. What went wrong: new channels (${{ steps.discover.outcome }}), channels from the import list (${{ steps.import.outcome || 'skipped' }})."
+          exit 1
