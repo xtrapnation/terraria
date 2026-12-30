@@ -14,7 +14,7 @@
 //   backups/import-report.json   who's in, who isn't, and the numbers behind it
 //   backups/candidates.json      the close calls among the bigger channels, for the owner's Review window
 //
-// Env: LIMIT (optional), FIND=1 (search for more channels first), FIREBASE_SERVICE_ACCOUNT, YT_API_KEY · DRY_RUN=1 writes the report, but nothing to Firestore. About 5,000 quota units.
+// Env: LIMIT, BUDGET (optional), FIND=1 (search for more channels first), FIREBASE_SERVICE_ACCOUNT, YT_API_KEY · DRY_RUN=1 writes the report, but nothing to Firestore. About 5,000 quota units.
 import fs from 'node:fs';
 import { checkChannel, looksGD, getAccessToken, yt, units, packAvatar } from './discover.mjs';
 import { saveUnits } from './units.mjs';
@@ -40,23 +40,29 @@ async function readList(auth) {
 
 // FIND=1: more channels for the import list first, with YouTube's own search (it has a limit of its own, 100 a day for all
 // trackers together, and uses none of the units). The channels behind the most watched and the best fitting videos.
-const SEEK = ['terraria', 'terraria calamity', 'terraria mod', 'terraria boss', 'terraria guide', 'terraria meme', 'terraria animation', 'terraria challenge', 'terraria 100 days', 'terraria speedrun', 'terraria build', 'terraria shorts', 'terraria tips', 'terraria facts',
-  'terraria summoner', 'terraria mage', 'terraria melee', 'terraria ranger', 'terraria legendary mode', 'terraria hardcore', 'terraria seed', 'terraria music', 'terraria pvp', 'terraria mobile', 'terraria wiring', 'terraria farm', 'terraria lets play', 'terraria update', 'terraria thorium', 'terraria fargo souls', 'terraria infernum',
-  ['terraria español', 'es'], ['terraria guia', 'es'], ['terraria calamity español', 'es'], ['terraria português', 'pt'], ['terraria dublado', 'pt'], ['террария', 'ru'], ['террария каламити', 'ru'], ['террария мод', 'ru'], ['terraria français', 'fr'], ['terraria deutsch', 'de'], ['terraria polska', 'pl'], ['terraria türkçe', 'tr'], ['テラリア', 'ja'], ['테라리아', 'ko'], ['泰拉瑞亞', 'zh'], ['terraria việt', 'vi'], ['terraria indonesia', 'id']];
+// Round 2 (30 December 2026): [words, language, order, kind, year]. The words of round 1 are in the history of this file:
+// new rounds need new words. Channels called Terraria-something, the most watched videos of each year, and more languages.
+const SEEK = [...['terraria', 'terraria gaming', 'террария', 'terraria español', 'terraria br', 'テラリア', '테라리아'].map((q) => [q, '', 'relevance', 'channel']), ['terraria', '', 'viewCount', 'channel'],
+  ...Array.from({ length: 15 }, (_, i) => ['terraria', '', 'viewCount', 'video', 2012 + i]),
+  ['террария', 'ru', 'viewCount', 'video', 2026], ['террария', 'ru', 'viewCount', 'video', 2022], ['terraria en español', 'es', 'viewCount', 'video', 2026], ['terraria br', 'pt', 'viewCount', 'video', 2026], ['terraria italiano', 'it'], ['terraria ไทย', 'th'], ['泰拉瑞亚', 'zh'],
+  ['terraria noob vs pro'], ['terraria every boss'], ['terraria master mode'], ['terraria calamity death mode'], ['terraria lore'], ['terraria house design'], ['terraria multiplayer funny moments'], ['terraria mod showcase'], ['terraria tier list'], ['terraria but']];
 const MOST = 60;       // searches a day: the rest is for the weekly searches of all trackers
 async function findMore(file) {
   const list = read(file) || [], ids = new Set(list.map(([id]) => id)), had = ids.size;
-  const asks = [...SEEK.map((q) => [q, 'viewCount']), ...SEEK.slice(0, 12).map((q) => [q, 'relevance'])].slice(0, MOST); let done = 0;
-  for (const [q, order] of asks) {
-    const [words, lang] = [q].flat();
-    try { for (const it of (await yt(`search?part=snippet&type=video&maxResults=50&order=${order}&q=${encodeURIComponent(words)}${lang ? '&relevanceLanguage=' + lang : ''}`)).items || []) if (it.snippet?.channelId) ids.add(it.snippet.channelId); done++; }
+  let done = 0;
+  for (const [words, lang, order = 'viewCount', kind = 'video', year] of SEEK.slice(0, MOST)) {
+    const when = year ? `&publishedAfter=${year}-01-01T00:00:00Z&publishedBefore=${year + 1}-01-01T00:00:00Z` : '';
+    try { for (const it of (await yt(`search?part=snippet&type=${kind}&maxResults=50&order=${order}${when}&q=${encodeURIComponent(words)}${lang ? '&relevanceLanguage=' + lang : ''}`)).items || []) if (it.snippet?.channelId) ids.add(it.snippet.channelId); done++; }
     catch (e) { console.log(`The search stopped after ${done}: ${e.message}`); if (e.fatal) break; }
   }
   write(file, [...list, ...[...ids].slice(had).map((id) => [id])]);
   console.log(`${done} searches: ${ids.size - had} more channels, ${ids.size} in the import list`);
 }
 
+const looksNamed = (s) => /terr?aria|террари|テラリア|테라리아|泰拉瑞/i.test(s) ? 1 : 0;
+
 async function main() {
+  const BUDGET = Number(process.env.BUDGET) || Infinity;      // stop looking after this many units: the rest is for the next run
   const LIMIT = process.env.LIMIT ? Number(process.env.LIMIT) : Infinity;
   if (!(LIMIT > 0)) throw new Error(`"${process.env.LIMIT}" isn't a number of channels`);
   const sa = process.env.FIREBASE_SERVICE_ACCOUNT ? JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT) : null;
@@ -81,6 +87,8 @@ async function main() {
   if (!big.length && had) return nothingLeft();
   if (!big.length) throw new Error('no channel is big enough, so nothing was changed');
 
+  // with only a few units left in the day: first the ones that say themselves that they play it
+  if (BUDGET < Infinity) { const says = (it) => looksNamed(`${it.snippet?.title} ${it.snippet?.customUrl} ${it.snippet?.description}`); big.sort((a, b) => says(b) - says(a)); }
   // from the biggest down, until enough of them fit
   const results = new Array(big.length); let next = 0, failed = 0, end = big.length;
   // The owner's rule: most of the uploads and most of the views. Only somebody who stopped making it may have more uploads of something else by now
@@ -88,6 +96,7 @@ async function main() {
   const enough = () => { let n = 0; for (let i = 0; i < next; i++) { if (results[i] === undefined) return; if (fitsNow(results[i]) && ++n === LIMIT) { end = i + 1; return; } } };
   await Promise.all(Array.from({ length: 6 }, async () => {
     while (next < end) {
+      if (units >= BUDGET) { end = Math.min(end, next); break; }
       const i = next++, it = big[i];
       const ch = { id: it.id, title: it.snippet?.title || '', handle: it.snippet?.customUrl || '', description: it.snippet?.description || '' };
       try {

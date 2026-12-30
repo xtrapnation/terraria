@@ -30,6 +30,10 @@ on:
         description: 'With the one above: only this many of the biggest (empty: all that are left)'
         type: string
         default: ''
+      budget:
+        description: 'With import: stop looking after this many YouTube units (empty: no limit)'
+        type: string
+        default: ''
       find:
         description: 'With import: first search YouTube for more channels (60 of the 100 searches a day)'
         type: boolean
@@ -81,6 +85,7 @@ jobs:
         run: node scripts/import.mjs
         env:
           LIMIT: ${{ github.event.inputs.limit || (github.event_name == 'schedule' && '150') || '' }}   # at night 150 at most: all trackers share the units
+          BUDGET: ${{ github.event.inputs.budget || '' }}
           FIND: ${{ github.event.inputs.find == 'true' && '1' || '' }}
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           YT_API_KEY: ${{ secrets.YT_API_KEY }}

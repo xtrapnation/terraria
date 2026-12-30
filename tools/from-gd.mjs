@@ -124,7 +124,7 @@ const FILES = {
   '.github/workflows/update-stats.yml': [
     ["- cron: '5 7 * * *'\n    - cron: '5 8 * * *'\n    - cron: '5 11 * * *'", "- cron: '50 7 * * *'\n    - cron: '50 8 * * *'\n    - cron: '50 11 * * *'"],
     ['    # GitHub\'s clock is UTC', '    # After the other two trackers on channelranks.com, which use the same YouTube key.\n    # GitHub\'s clock is UTC'], ['(07:05 UTC = midnight PDT in summer, 08:05 UTC = midnight PST in winter)', '(07:50 UTC = after midnight PDT in summer, 08:50 UTC = after midnight PST in winter)'], ['(07:05 UTC in winter)', '(07:50 UTC in winter)'],
-    ["        type: boolean\n        default: false\n\npermissions", "        type: boolean\n        default: false\n      import:\n        description: 'Make the list from backups/import-seed.json, or add the channels that are left in it'\n        type: boolean\n        default: false\n      limit:\n        description: 'With the one above: only this many of the biggest (empty: all that are left)'\n        type: string\n        default: ''\n      find:\n        description: 'With import: first search YouTube for more channels (60 of the 100 searches a day)'\n        type: boolean\n        default: false\n\npermissions"],
+    ["        type: boolean\n        default: false\n\npermissions", "        type: boolean\n        default: false\n      import:\n        description: 'Make the list from backups/import-seed.json, or add the channels that are left in it'\n        type: boolean\n        default: false\n      limit:\n        description: 'With the one above: only this many of the biggest (empty: all that are left)'\n        type: string\n        default: ''\n      budget:\n        description: 'With import: stop looking after this many YouTube units (empty: no limit)'\n        type: string\n        default: ''\n      find:\n        description: 'With import: first search YouTube for more channels (60 of the 100 searches a day)'\n        type: boolean\n        default: false\n\npermissions"],
     ['the backup file (and store milestone card images)\n  issues: write              # milestone notifications are opened as issues', 'the backup file'],
     ['|| hour === "23");', '|| hour === "23" || !last);   // (no list yet: see "import")\n            let left = 0;                 // channels from the import list that nobody has looked at yet\n            try { left = JSON.parse(fs.readFileSync("backups/import-report.json", "utf8")).left; } catch (e) {}'],
     ['`skip=${skip ? "true" : "false"}\\n`);', '`skip=${skip ? "true" : "false"}\\nleft=${left > 0 ? "true" : "false"}\\n`);'],
@@ -137,6 +137,7 @@ const FILES = {
         run: node scripts/import.mjs
         env:
           LIMIT: \${{ github.event.inputs.limit || (github.event_name == 'schedule' && '150') || '' }}   # at night 150 at most: all trackers share the units
+          BUDGET: \${{ github.event.inputs.budget || '' }}
           FIND: \${{ github.event.inputs.find == 'true' && '1' || '' }}
           FIREBASE_SERVICE_ACCOUNT: \${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           YT_API_KEY: \${{ secrets.YT_API_KEY }}
