@@ -40,13 +40,14 @@ async function readList(auth) {
 
 // FIND=1: more channels for the import list first, with YouTube's own search (it has a limit of its own, 100 a day for all
 // trackers together, and uses none of the units). The channels behind the most watched and the best fitting videos.
-// Round 2 (30 December 2026): [words, language, order, kind, year]. The words of round 1 are in the history of this file:
-// new rounds need new words. Channels called Terraria-something, the most watched videos of each year, and more languages.
-const SEEK = [...['terraria', 'terraria gaming', 'террария', 'terraria español', 'terraria br', 'テラリア', '테라리아'].map((q) => [q, '', 'relevance', 'channel']), ['terraria', '', 'viewCount', 'channel'],
-  ...Array.from({ length: 15 }, (_, i) => ['terraria', '', 'viewCount', 'video', 2012 + i]),
-  ['террария', 'ru', 'viewCount', 'video', 2026], ['террария', 'ru', 'viewCount', 'video', 2022], ['terraria en español', 'es', 'viewCount', 'video', 2026], ['terraria br', 'pt', 'viewCount', 'video', 2026], ['terraria italiano', 'it'], ['terraria ไทย', 'th'], ['泰拉瑞亚', 'zh'],
-  ['terraria noob vs pro'], ['terraria every boss'], ['terraria master mode'], ['terraria calamity death mode'], ['terraria lore'], ['terraria house design'], ['terraria multiplayer funny moments'], ['terraria mod showcase'], ['terraria tier list'], ['terraria but']];
-const MOST = 60;       // searches a day: the rest is for the weekly searches of all trackers
+// Round 3 (31 December 2026): [words, language, order, kind, year]. The words of rounds 1 and 2 are in the history of this
+// file: new rounds need new words. More names for channels, the best fitting videos of each year, single parts of the game, and the big languages by year.
+const SEEK = [...['terraria mods', 'terraria calamity', 'terraria builds', 'terraria shorts', 'terraria memes', 'terraria animation', 'terraria guides', 'terraria fr', 'terraria deutsch', 'terraria pl', 'террария моды', 'terraria indonesia', '泰拉瑞亚'].map((q) => [q, '', 'relevance', 'channel']),
+  ...Array.from({ length: 13 }, (_, i) => ['terraria gameplay', '', 'relevance', 'video', 2014 + i]),
+  ...[2016, 2018, 2020, 2023, 2024, 2025].map((y) => ['террария', 'ru', 'viewCount', 'video', y]), ...[2018, 2021, 2023, 2025].map((y) => ['terraria español', 'es', 'viewCount', 'video', y]), ...[2018, 2021, 2023, 2025].map((y) => ['terraria português', 'pt', 'viewCount', 'video', y]),
+  ...[2021, 2024, 2026].map((y) => ['テラリア', 'ja', 'viewCount', 'video', y]), ...[2021, 2025].map((y) => ['테라리아', 'ko', 'viewCount', 'video', y]), ['テラリア ゆっくり実況', 'ja'], ['террария прохождение', 'ru'], ['terraria serie', 'es'], ['terraria gameplay ita', 'it'], ['terraria україна', 'uk'], ['terraria česky', 'cs'], ['terraria magyar', 'hu'],
+  ['terraria zenith'], ['terraria moon lord'], ['terraria npc'], ['terraria afk farm'], ['terraria secrets'], ['terraria iceberg'], ['terraria explained'], ['terraria skyblock'], ['terraria randomizer'], ['terraria no hit'], ['terraria tmodloader'], ['terraria starlight river'], ['terraria mod of redemption'], ['terraria yoyo'], ['terraria ost remix'], ['terraria vs minecraft'], ['terraria 1.4.5']];
+const MOST = 72;       // searches a day at most (YouTube gives 100, for all trackers together)
 async function findMore(file) {
   const list = read(file) || [], ids = new Set(list.map(([id]) => id)), had = ids.size;
   let done = 0;
