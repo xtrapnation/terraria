@@ -11,7 +11,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const HERE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), FROM = path.resolve(process.argv[2] || path.join(HERE, '../gd-tracker-repo'));
-const VERSION = '1.0.0';           // the ?v= behind the site's own files: raise it with every change to css/ or js/
+const VERSION = '1.0.1';           // the ?v= behind the site's own files: raise it with every change to css/ or js/
 const read = (f) => fs.readFileSync(path.join(FROM, f), 'utf8').replace(/\r\n/g, '\n');
 const mine = (f) => { try { return fs.readFileSync(path.join(HERE, f), 'utf8').replace(/\r\n/g, '\n'); } catch { return ''; } };
 
@@ -45,7 +45,7 @@ const COLOURS = [['#29c2ee', '#a6d945'], ['#6ad8f7', '#c9ee86'], ['#03202b', '#1
 const TEXT = [
   ['most-subscribed-geometry-dash-youtubers', 'most-subscribed-terraria-youtubers'], ['youtubers-de-geometry-dash', 'youtubers-de-terraria'],
   ['geometry-dash-youtubers-to-watch', 'terraria-youtubers-to-watch'], ['geometry-dash-youtubers-who-stopped', 'terraria-youtubers-who-stopped'], ['small-geometry-dash-youtubers', 'small-terraria-youtubers'], ['youtubery-geometry-dash', 'youtubery-terraria'],
-  ['channelranks.com/geometry-dash', 'channelranks.com/terraria'], ['/geometry-dash/', '/terraria/'], ['\\/geometry-dash\\/', '\\/terraria\\/'], ['Geometry Dash', 'Terraria'], ['Геометри Даш', 'Террария'],
+  ['channelranks.com/geometry-dash', 'channelranks.com/terraria'], ['/geometry-dash/', '/terraria/'], ['\\/geometry-dash\\/', '\\/terraria\\/'], ['Geometry Dash', 'Terraria'], ['по Геометри Даш', 'по Террарии'], ['Геометри Даш', 'Террария'],
   ['gd-tracker-v2-', 'terraria-tracker-'], ['gd-favs', 'terraria-favs'], ['gd-compact', 'terraria-compact'], ['gd-hidecols', 'terraria-hidecols'], ['gd-showcols', 'terraria-showcols'], ['gd-sugg', 'terraria-sugg'], ['gd-game', 'terraria-game'],
   ['`gd-youtubers-', '`terraria-youtubers-'], ['`gd-tracker-$', '`terraria-tracker-$'], [/\bGD\b/g, 'Terraria'],
 ];   // (the theme, the owner's sign-in and the visitor's number are the same on all of channelranks.com: gd-theme, gd-owner, gd-vid, gd-notrack, …)
@@ -81,18 +81,16 @@ const FILES = {
     ['    <button class="btn sm" type="button" data-win-switch="1">Show 24h</button>`;', '    ${w === 1 ? \'\' : \'<button class="btn sm" type="button" data-win-switch="1">Show 24h</button>\'}`;'],
   ],
   'js/app.js': [], 'js/game.js': [], 'js/charts.js': [], 'js/list.js': [], 'js/milestones-page.js': [], 'js/milestones.js': [], 'js/overview.js': [], 'js/pack.js': [], 'js/share.js': [],
-  'scripts/creator-page.mjs': [['Another game: <a href="/gorilla-tag/">Gorilla Tag YouTubers</a>', 'Another game: <a href="{other-path}">{other-name} YouTubers</a>', 2]], 'scripts/site-data.mjs': [], 'scripts/indexnow.mjs': [],
+  'scripts/creator-page.mjs': [[/export const OWN = .*;/, () => "export const OWN = { UCq3QzpKNapKhCl4jpgQB44w: \"the channel of Terraria's developer\" };"]], 'scripts/site-data.mjs': [], 'scripts/indexnow.mjs': [],
   'scripts/clean-history.mjs': [], 'scripts/units.mjs': [],
-  'scripts/game.mjs': [['Another game: <a href="/gorilla-tag/${GAME}">Gorilla Tag YouTubers</a>', 'Another game: <a href="{other-path}${GAME}">{other-name} YouTubers</a>']],
+  'scripts/game.mjs': [],
   'scripts/lists.mjs': [
+    [/const GAMES = \[\n[\s\S]*?\n\];/, () => "const GAMES = [\n  ['{other-name}', '{other-path}', '{other-list}/', '{other-es}/'],\n  ['Gorilla Tag', '/gorilla-tag/', 'most-subscribed-gorilla-tag-youtubers/', 'es/youtubers-de-gorilla-tag/'],\n];"],
     [/const GAME_WORDS = .*\nexport const GAME_WORDS_ARE = .*/, () => "const GAME_WORDS = /ter+arian?\\b|террари|テラリア|테라리아|泰拉瑞|tmod ?loader|calamity|calamitas|infernum|fargo|thorium|moon ?lord|cthulhu|wall of flesh|skeletron|plantera|fishron|\\bboss(es)?\\b|\\bzenith\\b|hard ?mode|\\b(master|expert|legendary) mode/i;\nexport const GAME_WORDS_ARE = 'Terraria (or something in it, such as a boss or a mod)';"],
   ],
   'scripts/more-lists.mjs': [
-    [/const OTHER_GAME = \{.*\};\n/, () => "const OTHER_GAME = { name: '{other-name}', top: '{other-path}{other-list}/' };\n"],
   ],
   'scripts/list-pages.mjs': [
-    ['Another game: <a href="/gorilla-tag/most-subscribed-gorilla-tag-youtubers/">most subscribed Gorilla Tag YouTubers</a>', 'Another game: <a href="{other-path}{other-list}/">most subscribed {other-name} YouTubers</a>'],
-    ['Otro juego: <a href="/gorilla-tag/most-subscribed-gorilla-tag-youtubers/" hreflang="en">youtubers de Gorilla Tag</a> (en inglés).', 'Otro juego: <a href="{other-path}{other-es}/">youtubers de {other-name}</a>.'],
     ["const DEVELOPER = 'UCz_yk8mDSAnxJq0ar66L4sw';    // RobTopGames, who makes the game", "const DEVELOPER = 'UCq3QzpKNapKhCl4jpgQB44w';    // Re-Logic, who makes the game"], ["page: 'most subscribed'", "page: 'top list'"],
   ],
   'scripts/update-stats.mjs': [["process.env.FS_DOC || 'tracker/data'", "process.env.FS_DOC || 'games/terraria'"], ['Firestore tracker/data      the', 'Firestore games/terraria     the'], ['(default tracker/data)', '(default games/terraria)']],
