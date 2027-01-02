@@ -11,12 +11,13 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const HERE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), FROM = path.resolve(process.argv[2] || path.join(HERE, '../gd-tracker-repo'));
-const VERSION = '1.0.1';           // the ?v= behind the site's own files: raise it with every change to css/ or js/
+const VERSION = '1.1.0';           // the ?v= behind the site's own files: raise it with every change to css/ or js/
 const read = (f) => fs.readFileSync(path.join(FROM, f), 'utf8').replace(/\r\n/g, '\n');
 const mine = (f) => { try { return fs.readFileSync(path.join(HERE, f), 'utf8').replace(/\r\n/g, '\n'); } catch { return ''; } };
 
 // ── What's different ──────────────────────────────────────
 const UPDATES = `const UPDATES = [
+  { version: '1.1', date: '2027-01-02', text: 'The list starts higher on the page, above all on phones. Growth columns say which period they show, and gains and losses have arrows instead of many colours. "Updated" at the top also says when the next numbers come. The tracker has the game\\'s own logo.' },
   { version: '1.0', date: '2026-12-29', text: 'The Terraria tracker is here: subscribers, views, daily growth, rankings, top uploads, compare, milestones and a daily game.' },
 ];`;
 
@@ -74,7 +75,6 @@ const FILES = {
     ['const x = { r: visitSource(), l: land,', "const x = { r: visitSource(), l: `tr ${land}`,"], ["|| 'creators');\n    let z", "|| 'creators');     // (at most 16 characters with the \"tr \" in front)\n    let z"],
   ],
   'js/data.js': [
-    ['Date.parse(`${day}T0${h}:00:00Z`)', 'Date.parse(`${day}T0${h}:50:00Z`)'],      // this site's update starts at 50 past (see the workflow below)
     // the very first day, which the other tracker doesn't have any more
     ['It needs ${w} days of daily snapshots.', "It needs ${w === 1 ? 'two nights' : `${w} days`} of daily snapshots."],
     ["${overdue ? '' : `<span class=\"pn-meter\">", "${overdue || w === 1 ? '' : `<span class=\"pn-meter\">"],
