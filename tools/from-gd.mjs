@@ -41,11 +41,22 @@ const SEARCHES = `const SEARCHES = [
   ['terraria español', 'es'], ['terraria português', 'pt'], ['террария', 'ru'], ['terraria polska', 'pl'], ['テラリア', 'ja'], ['테라리아', 'ko'],
 ];`;
 
+// The mods on the page "who plays which mod" (scripts/lists.mjs)
+const TOPICS = `export const TOPICS = {
+  days: 90, h1: 'Terraria mod YouTubers', short: 'Who plays which mod', small: 'who plays which mod',
+  es: 'Youtubers de mods de Terraria', ru: 'Ютуберы, которые играют с модами Terraria', pt: 'Youtubers de mods de Terraria',
+  why: 'Looking for a Calamity or Fargo playthrough that is going on right now? A mod is here when at least five channels have it in the title of a new video.',
+  list: [
+    { id: 'calamity', name: 'Calamity', words: /(?<!umbral )calamity|calamitas|infernum|каламити|инфернум|カラミティ|칼라미티|灾厄/i, note: 'This includes Infernum, an add-on for Calamity.' }, { id: 'fargo', name: 'Fargo', words: /\\bfargo|фарго/i }, { id: 'thorium', name: 'Thorium', words: /thorium|ториум/i },
+    { id: 'spirit', name: 'Spirit', words: /\\bspirit (classic|reforged|mod)\\b/i }, { id: 'starlight', name: 'Starlight River', words: /starlight river/i },
+  ],
+};`;
+
 const COLOURS = [['#29c2ee', '#a6d945'], ['#6ad8f7', '#c9ee86'], ['#03202b', '#172200'], ['#066c91', '#4a6900'], ['#055a78', '#3b5400'],
   ['rgba(41, 194, 238', 'rgba(166, 217, 69'], ['rgba(41,194,238', 'rgba(166,217,69'], ['rgba(9, 145, 192', 'rgba(110, 150, 20']];
 const TEXT = [
   ['most-subscribed-geometry-dash-youtubers', 'most-subscribed-terraria-youtubers'], ['youtubers-de-geometry-dash', 'youtubers-de-terraria'],
-  ['geometry-dash-youtubers-to-watch', 'terraria-youtubers-to-watch'], ['geometry-dash-youtubers-who-stopped', 'terraria-youtubers-who-stopped'], ['small-geometry-dash-youtubers', 'small-terraria-youtubers'], ['youtubery-geometry-dash', 'youtubery-terraria'],
+  ['geometry-dash-youtubers-to-watch', 'terraria-youtubers-to-watch'], ['geometry-dash-youtubers-who-stopped', 'terraria-youtubers-who-stopped'], ['small-geometry-dash-youtubers', 'small-terraria-youtubers'], ['most-viewed-geometry-dash-videos', 'most-viewed-terraria-videos'], ['geometry-dash-mod-youtubers', 'terraria-mod-youtubers'], ['youtubery-geometry-dash', 'youtubery-terraria'],
   ['channelranks.com/geometry-dash', 'channelranks.com/terraria'], ['/geometry-dash/', '/terraria/'], ['\\/geometry-dash\\/', '\\/terraria\\/'], ['Geometry Dash', 'Terraria'], ['по Геометри Даш', 'по Террарии'], ['Геометри Даш', 'Террария'],
   ['gd-tracker-v2-', 'terraria-tracker-'], ['gd-favs', 'terraria-favs'], ['gd-compact', 'terraria-compact'], ['gd-hidecols', 'terraria-hidecols'], ['gd-showcols', 'terraria-showcols'], ['gd-sugg', 'terraria-sugg'], ['gd-game', 'terraria-game'],
   ['`gd-youtubers-', '`terraria-youtubers-'], ['`gd-tracker-$', '`terraria-tracker-$'], [/\bGD\b/g, 'Terraria'],
@@ -82,9 +93,13 @@ const FILES = {
   ],
   'js/app.js': [], 'js/game.js': [], 'js/charts.js': [], 'js/list.js': [], 'js/milestones-page.js': [], 'js/milestones.js': [], 'js/overview.js': [], 'js/pack.js': [], 'js/share.js': [],
   'scripts/creator-page.mjs': [[/export const OWN = .*;/, () => "export const OWN = { UCq3QzpKNapKhCl4jpgQB44w: \"the channel of Terraria's developer\" };"]], 'scripts/site-data.mjs': [], 'scripts/indexnow.mjs': [],
-  'scripts/clean-history.mjs': [], 'scripts/units.mjs': [],
+  'scripts/clean-history.mjs': [], 'scripts/units.mjs': [], 'scripts/kept.mjs': [], 'scripts/most-viewed.mjs': [], 'scripts/new-lists.mjs': [], 'scripts/tests/new-lists.test.mjs': [],
   'scripts/game.mjs': [],
   'scripts/lists.mjs': [
+    ["NOW_LIST = '',", "NOW_LIST = 'geometry-dash-mod-youtubers/',"],
+    ["PORTUGUESE_LIST = ''", "PORTUGUESE_LIST = 'pt/youtubers-de-geometry-dash/'"],
+    ['export const TOPICS = null;', TOPICS],
+    ['/geometry\\s?dash/i.test(text)', '/ter+aria|террари|テラリア|테라리아|泰拉瑞/i.test(text)'],
     [/const GAMES = \[\n[\s\S]*?\n\];/, () => "const GAMES = [\n  ['{other-name}', '{other-path}', '{other-list}/', '{other-es}/'],\n  ['Gorilla Tag', '/gorilla-tag/', 'most-subscribed-gorilla-tag-youtubers/', 'es/youtubers-de-gorilla-tag/'],\n];"],
     [/const GAME_WORDS = .*\nexport const GAME_WORDS_ARE = .*/, () => "const GAME_WORDS = /ter+arian?\\b|террари|テラリア|테라리아|泰拉瑞|tmod ?loader|calamity|calamitas|infernum|fargo|thorium|moon ?lord|cthulhu|wall of flesh|skeletron|plantera|fishron|\\bboss(es)?\\b|\\bzenith\\b|hard ?mode|\\b(master|expert|legendary) mode/i;\nexport const GAME_WORDS_ARE = 'Terraria (or something in it, such as a boss or a mod)';"],
   ],
@@ -120,6 +135,7 @@ const FILES = {
     ['(CLEAR ? clearHandled() : main())', "if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) (CLEAR ? clearHandled() : main())"], ["import path from 'node:path';", "import path from 'node:path';\nimport { pathToFileURL } from 'node:url';"],
   ],
   '.github/workflows/update-stats.yml': [
+    ['          BUDGET: 800 ', '          BUDGET: 300 '],
     ["- cron: '5 7 * * *'\n    - cron: '5 8 * * *'\n    - cron: '5 11 * * *'", "- cron: '50 7 * * *'\n    - cron: '50 8 * * *'\n    - cron: '50 11 * * *'"],
     ['    # GitHub\'s clock is UTC', '    # After the other two trackers on channelranks.com, which use the same YouTube key.\n    # GitHub\'s clock is UTC'], ['(07:05 UTC = midnight PDT in summer, 08:05 UTC = midnight PST in winter)', '(07:50 UTC = after midnight PDT in summer, 08:50 UTC = after midnight PST in winter)'], ['(07:05 UTC in winter)', '(07:50 UTC in winter)'],
     ["        type: boolean\n        default: false\n\npermissions", "        type: boolean\n        default: false\n      import:\n        description: 'Make the list from backups/import-seed.json, or add the channels that are left in it'\n        type: boolean\n        default: false\n      limit:\n        description: 'With the one above: only this many of the biggest (empty: all that are left)'\n        type: string\n        default: ''\n      budget:\n        description: 'With import: stop looking after this many YouTube units (empty: no limit)'\n        type: string\n        default: ''\n      find:\n        description: 'With import: first search YouTube for more channels (60 of the 100 searches a day)'\n        type: boolean\n        default: false\n\npermissions"],
@@ -146,12 +162,12 @@ const FILES = {
     [/      - name: Queue subscriber milestones\n[\s\S]*?(?=      - name: Look for new channels)/, ''], [/      - name: Count visitors \(private[\s\S]*?(?=      - name: Commit backup)/, ''], [/\n      - name: Install milestone card dependencies\n[\s\S]*$/, () => `
       # The steps above never stop the update, so without this nobody would see that one of them went wrong
       - name: Did everything work?
-        if: steps.discover.outcome == 'failure' || steps.import.outcome == 'failure'
+        if: steps.discover.outcome == 'failure' || steps.viewed.outcome == 'failure' || steps.import.outcome == 'failure'
         run: |
-          echo "::error::Tonight's numbers are published, no need to run it again. What went wrong: new channels (\${{ steps.discover.outcome }}), channels from the import list (\${{ steps.import.outcome || 'skipped' }})."
+          echo "::error::Tonight's numbers are published, no need to run it again. What went wrong: new channels (\${{ steps.discover.outcome }}), most viewed videos (\${{ steps.viewed.outcome }}), channels from the import list (\${{ steps.import.outcome || 'skipped' }})."
           exit 1
 `],
-    ['backups/drift.json bot/milestones-state.json index.html', 'backups/drift.json backups/import-report.json backups/import-seed.json js/core.js index.html'],
+    ['backups/drift.json backups/most-viewed.json bot/milestones-state.json index.html', 'backups/drift.json backups/most-viewed.json backups/import-report.json backups/import-seed.json js/core.js index.html'],
   ],
   'site.webmanifest': [['"GD Ranks"', '"Terraria Ranks"']],
   'dabe202c539e21816916a0ae0517c850.txt': [],
